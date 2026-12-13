@@ -1,0 +1,19 @@
+{
+  "name": "lifebridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Turns a messy emergency report into a structured brief, an action plan and verified helplines.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "wrangler pages dev . --port 8788",
+    "test": "node --test tests/*.test.mjs",
+    "lint": "eslint .",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=85 --test-coverage-branches=70 --test-coverage-functions=80 tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "wrangler": "^4.173.1"
+  }
+}
