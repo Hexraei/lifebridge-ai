@@ -43,7 +43,9 @@ If the model is rate limited, out of quota or unreachable, the endpoint does not
 
 ## When the connection is gone
 
-Emergency advice is read in the place the network is worst. After one visit, the page, its styles, its fonts and the last brief a person saw are on the device, so cutting the network and reloading still shows the steps and the numbers that were read from official pages. A banner at the top says the page is running on what was saved, and the brief keeps its own note that its numbers were read from official pages when it was made.
+Emergency advice is read in the place the network is worst. After one visit, the page, its styles and its fonts are on the device, so cutting the network and reloading still opens the page. Keeping the last brief itself is a choice: the box under the Analyse button, off by default, saves that one brief for 12 hours so it opens without a signal. A banner at the top says the page is running on what was saved, and the brief keeps its own note that its numbers were read from official pages when it was made.
+
+A saved brief is the record worth being careful with. It holds a person's emergency details, and a phone that gets handed round or left on a table should not show them to whoever picks it up next. So the record carries its own expiry and is deleted on read once that has passed; the `lb:last-brief` record that earlier builds wrote with no expiry is deleted on every load; and the same box has **Clear saved report** and **Clear everything this demo stored**. Turning the switch off deletes the copy straight away. Everything the demo keeps in the browser lives in `assets/store.js`, which is also where the tests point.
 
 The service worker (`sw.js`) is network-first: every same-origin request goes to the network with the HTTP cache disabled, and the stored copy is only returned when that request fails. A deploy is therefore never masked by a stale shell; the worker skips waiting, claims the page immediately and deletes older caches on activate.
 
@@ -56,7 +58,7 @@ Browser (vanilla JS, no framework)
   └─ render brief, report export, share link (#r= compressed JSON in the URL fragment)
 
 Netlify
-  ├─ static assets: index.html, /assets/app.css, /assets/app.js
+  ├─ static assets: index.html, /assets/app.css, /assets/app.js, /assets/store.js
   └─ Pages Function: /functions/api/analyze.js
         ├─ validates input (size, count, mime type)
         ├─ builds the multimodal Gemini request

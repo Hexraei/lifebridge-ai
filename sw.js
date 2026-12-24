@@ -6,12 +6,13 @@
  * next visit (skipWaiting + clients.claim + old caches deleted on activate).
  */
 
-const CACHE = "lifebridge-v4";
+const CACHE = "lifebridge-v5";
 const SHELL = [
   "/",
   "/index.html",
   "/assets/app.css",
   "/assets/app.js",
+  "/assets/store.js",
   "/assets/share.js",
   "/assets/fonts/archivo-600.woff2",
   "/assets/fonts/source-sans-3-400.woff2",

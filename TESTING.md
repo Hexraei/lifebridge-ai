@@ -2,13 +2,13 @@
 
 ```bash
 npm install
-npm test          # 35 tests, no network, no model key needed
+npm test          # 47 tests, no network, no model key needed
 npm run lint      # eslint, flat config
 npm run test:coverage  # same tests, with a coverage floor (85% lines)
 node scripts/a11y.mjs
 ```
 
-`npm test` runs Node's built-in test runner over the three files in `tests/`. Nothing in the suite calls Google: the model is stubbed, so the tests are fast, deterministic and free.
+`npm test` runs Node's built-in test runner over the four files in `tests/`. Nothing in the suite calls Google: the model is stubbed, so the tests are fast, deterministic and free.
 
 ## What the tests cover
 
@@ -36,6 +36,17 @@ node scripts/a11y.mjs
 - the same report twice is answered from cache after one model call
 - a burst of six requests from one visitor is rate limited at the sixth
 
+`tests/store.test.mjs` (12 tests) covers what the browser keeps, and for how long:
+
+- a saved brief is readable inside its 12 hours and still there an hour before the limit
+- an expired brief is not read, and the record is deleted rather than left on the device
+- the old unexpiring `lb:last-brief` record is deleted on load
+- offline saving is off until the visitor asks for it
+- clearing the saved report removes it and the old record but leaves the five-minute cache
+- clear-all wipes every record the demo wrote, and nothing else
+- a corrupt record, or one with no expiry, is dropped instead of thrown
+- a storage that is missing or throws does not break the page
+
 `tests/share.test.mjs` (8 tests) covers the share-link module:
 
 - a link survives the round trip
@@ -45,7 +56,7 @@ node scripts/a11y.mjs
 
 ## What is not covered
 
-- The browser layer (`assets/app.js`) has no DOM tests. It is checked by hand in a real browser at 390 px and 1280 px, and by an axe-core pass against the live page.
+- The browser layer (`assets/app.js`) has no DOM tests. Its storage rules are pulled out into `assets/store.js` and tested there; the controls themselves were checked by hand in Chrome at 390 px and 1280 px, including an offline reload, an expired record, a seeded legacy record and clear-all. It is checked by hand in a real browser at 390 px and 1280 px, and by an axe-core pass against the live page.
 - The Cloudflare Pages and Docker adapters share the same handler but are not exercised in CI.
 - Latency is not asserted; it depends on the model.
 

@@ -7,14 +7,14 @@
 <meta name="description" content="LifeBridge reads a text message, photo or voice note about a real-world emergency, rates its urgency, writes the steps in order and points to Indian helplines read from official pages.">
 <link rel="preload" href="/assets/fonts/archivo-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/source-sans-3-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/app.css?v=20261213l">
+<link rel="stylesheet" href="/assets/app.css?v=20261224a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312171A'/%3E%3Cpath d='M7 21.5h18M9.5 21.5V12M22.5 21.5V12' stroke='%23ffffff' stroke-width='2.2' fill='none'/%3E%3Cpath d='M7 15.5h18' stroke='%23ffffff' stroke-width='1.5' opacity='.55'/%3E%3C/svg%3E">
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 <div class="offline-bar" id="offline-bar" role="status" hidden>
   <strong id="offline-strong">You are offline.</strong>
-  <span id="offline-body">This page still works. The last brief saved on this device is below.</span>
+  <span id="offline-body">This page still works. A brief you chose to save on this device is below.</span>
 </div>
 <header class="topbar">
   <a class="brand" href="/">
@@ -75,8 +75,23 @@
         <span id="run-label">Analyse</span>
       </button>
 
+
       <p class="hint" id="hint" role="status" aria-live="polite"><b>Add the place and how many people.</b> Those two details change the plan more than anything else.</p>
       <p class="hint" id="sample-line">No report handy? <button type="button" class="linkish" id="sample">Load the flood example</button></p>
+      <div class="device" id="device">
+        <p class="device-title">Saved on this device</p>
+        <p class="device-state" id="device-state" role="status" aria-live="polite">Nothing saved here.</p>
+        <label class="device-opt" for="offline-opt">
+          <input type="checkbox" id="offline-opt">
+          <span>Keep the last brief here so it opens without a signal. It is deleted automatically after 12 hours.</span>
+        </label>
+        <div class="device-actions">
+          <button type="button" class="btn device-btn" id="clear-saved">Clear saved report</button>
+          <button type="button" class="linkish" id="clear-all">Clear everything this demo stored</button>
+        </div>
+        <p class="device-note" id="device-note" role="status" aria-live="polite"></p>
+      </div>
+
       <p class="notice">Demo only: the text and files you add are sent to Google's Gemini API. In a real emergency, call 112 first. LifeBridge does not dispatch anyone.</p>
     </form>
 
@@ -148,6 +163,6 @@
     <p class="sr-only" id="tour-status" role="status" aria-live="polite"></p>
   </div>
 </div>
-<script src="/assets/app.js?v=20261213l" type="module"></script>
+<script src="/assets/app.js?v=20261224a" type="module"></script>
 </body>
 </html>
