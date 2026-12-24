@@ -2,7 +2,7 @@ import { RESOURCES, TAG_LABELS, VERIFIED_ON, directoryForPrompt } from "./_direc
 
 // Ordered by measured latency on 13 Dec 2026, on the live deployment:
 // gemini-3.1-flash-lite answered a cold text-only report in 3.6 s, while
-// gemini-3-flash-preview took longer than the 7 s attempt budget and dropped the
+// gemini-3-flash-preview took longer than the attempt budget and dropped the
 // request to the offline checklist. Speed is the product here, so the fast model
 // goes first and the stronger one is the fallback. gemini-3.5-flash is absent
 // entirely: it often returned nothing at all.
@@ -16,11 +16,14 @@ const MAX_FILES = 4;
 const MAX_BYTES = 5 * 1024 * 1024;
 // One attempt per model, and a total budget that still leaves room to build the
 // offline answer and send it. Netlify closes a synchronous function at 60s.
-const ATTEMPT_TIMEOUT_MS = 6000;
+// 10 s per attempt: measured again on 24 Dec, the fast model answered in 2-5 s
+// but its tail ran past 6 s, and two timeouts at that budget sent one request in
+// five to the checklist. Both attempts still fit inside the total below.
+export const ATTEMPT_TIMEOUT_MS = 10000;
 // Two real attempts fit inside this, so a slow first model falls through to the
 // second instead of landing on the offline checklist. The platform closes a
-// synchronous function at 60 s and the page gives up at 45 s, so 14 s is safe.
-const TOTAL_BUDGET_MS = 14000;
+// synchronous function at 60 s and the page gives up at 45 s, so 25 s is safe.
+export const TOTAL_BUDGET_MS = 25000;
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_MAX = 40;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -590,7 +593,9 @@ async function callGemini(env, parts, budgetEnd) {
       }
     }
   }
-  return { error: "unavailable", detail: lastError };
+  // Keep the reason legible to whoever reads the response: two attempts that ran
+  // out of time are a timeout, not the same thing as a key the API refused.
+  return { error: /:timeout$/.test(lastError) ? "timeout" : "unavailable", detail: lastError };
 }
 
 export async function onRequestPost(context) {
