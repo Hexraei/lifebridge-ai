@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onRequestPost } from "../functions/api/analyze.js";
+import { ATTEMPT_TIMEOUT_MS, TOTAL_BUDGET_MS, onRequestPost } from "../functions/api/analyze.js";
 
 const ENV = { GEMINI_API_KEY: "test-key" };
 
@@ -72,6 +72,34 @@ test("a Gemini outage falls back instead of failing", async (t) => {
   assert.equal(body.meta.offline, true);
   assert.equal(body.brief.hazard_type, "building_collapse");
   assert.ok(body.resources.some((r) => r.id === "erss-112"));
+});
+
+test("two model timeouts are labelled a timeout, not a key error", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls += 1;
+    throw new Error("The operation was aborted due to timeout");
+  });
+  const res = await onRequestPost({ request: post({ text: "water is rising fast near the bridge and people are on the roof" }), env: ENV });
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(body.meta.offline, true);
+  assert.equal(body.meta.offline_code, "timeout");
+  assert.equal(calls, 2, "each model gets one attempt before the checklist");
+});
+
+test("a key the API refuses is not reported as a timeout", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ error: { code: 400 } }), { status: 400 }));
+  const res = await onRequestPost({ request: post({ text: "smoke coming out of the shop on the main road" }), env: ENV });
+  const body = await res.json();
+  assert.equal(body.meta.offline, true);
+  assert.equal(body.meta.offline_code, "unavailable");
+});
+
+test("the model budget fits two attempts and stays inside the page's 45 s", () => {
+  assert.ok(ATTEMPT_TIMEOUT_MS >= 10000, "a slow but working model gets ten seconds");
+  assert.ok(TOTAL_BUDGET_MS >= ATTEMPT_TIMEOUT_MS * 2, "both models get a full attempt");
+  assert.ok(TOTAL_BUDGET_MS < 45000, "the page gives up at 45 s, so the budget has to be below it");
 });
 
 test("an empty report is rejected with a clear error shape", async () => {
