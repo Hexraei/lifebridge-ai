@@ -87,6 +87,22 @@ select{min-height:44px;padding:0 8px;border:1px solid var(--line-input);border-r
 .linkish{background:none;border:0;padding:6px 0;color:var(--teal);text-decoration:underline;text-underline-offset:2px;font-size:13.5px;cursor:pointer;min-height:36px}
 .notice{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.5;color:var(--muted)}
 
+/* ---- what this device keeps ---- */
+/* Sits in the intake, under the button: a person on a shared phone has to be
+   able to find the way out without hunting through a settings page. */
+.device{margin-top:14px;padding:12px 13px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2)}
+.device-title{font-family:var(--display);font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.device-state{margin-top:5px;font-size:13.5px;line-height:1.45;color:var(--ink-soft)}
+.device-opt{display:grid;grid-template-columns:20px 1fr;gap:9px;align-items:start;margin-top:10px;font-size:13.5px;line-height:1.45;color:var(--ink-soft);cursor:pointer}
+.device-opt input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--teal)}
+.device-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:10px}
+.device-btn{min-height:44px;font-size:14px}
+.device-btn[disabled]{opacity:.5;cursor:default}
+.device .linkish{font-size:13.5px}
+.device .linkish[disabled]{opacity:.5;cursor:default;color:var(--muted)}
+.device-note{margin-top:6px;font-size:12.5px;line-height:1.4;color:var(--teal)}
+.device-note:empty{display:none}
+
 /* ---- result panel: waiting state ---- */
 .result{overflow:hidden;padding:0}
 .wait{padding:0}

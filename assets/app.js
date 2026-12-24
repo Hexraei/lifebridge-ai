@@ -1,5 +1,16 @@
-import { initTour } from "./tour.js?v=20261213l";
-import { HIDDEN_MARK, decodeShare, encodeShare, normalizePayload, redactPayload, sharePayload, slimPayload } from "./share.js?v=20261213l";
+import { initTour } from "./tour.js?v=20261224a";
+import { HIDDEN_MARK, decodeShare, encodeShare, normalizePayload, redactPayload, sharePayload, slimPayload } from "./share.js?v=20261224a";
+import {
+  CACHE_PREFIX,
+  clearAll as clearAllStored,
+  clearSavedReport,
+  isOptedIn,
+  purgeLegacy,
+  readSavedBrief,
+  saveBrief,
+  setOptedIn,
+  storedState
+} from "./store.js?v=20261224a";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -19,7 +30,12 @@ const els = {
   sample: $("#sample"),
   empty: $("#empty"),
   brief: $("#brief"),
-  result: $("#result")
+  result: $("#result"),
+  offlineOpt: $("#offline-opt"),
+  deviceState: $("#device-state"),
+  deviceNote: $("#device-note"),
+  clearSaved: $("#clear-saved"),
+  clearAll: $("#clear-all")
 };
 
 const state = {
@@ -28,8 +44,20 @@ const state = {
   forceFresh: false,
   lastBrief: null,
   lastPayload: null,
-  corrections: []
+  corrections: [],
+  // Off by default: a demo on a borrowed phone should not leave a report behind
+  // unless the person using it asked for one.
+  saveOffline: false,
+  restoredFromSaved: false
 };
+
+function localStore() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 const SAMPLE = "Children are stuck near the school, roads are blocked and water levels are rising. Around 20 kids and two teachers are on the first floor of the primary school near Perungalathur bridge. We cannot reach them, the water is waist deep on the road. A few people are on the roof of the shop opposite.";
 
@@ -559,7 +587,9 @@ function askLines(brief, L) {
 }
 
 function renderBrief(payload, options = {}) {
-  if (payload && !options.offlineRestore) writeLastBrief(payload);
+  if (payload) state.lastPayload = payload;
+  if (payload && !options.offlineRestore && !options.shared) writeLastBrief(payload);
+  if (!options.offlineRestore) state.restoredFromSaved = false;
   const { brief, resources, meta } = payload;
   stopSpeaking();
   state.lastBrief = brief;
@@ -1058,7 +1088,7 @@ async function localKey(text, language, media) {
 function readLocal(key) {
   if (!key) return null;
   try {
-    const raw = localStorage.getItem(`lb:brief:${key}`);
+    const raw = localStore().getItem(`${CACHE_PREFIX}${key}`);
     if (!raw) return null;
     const entry = JSON.parse(raw);
     if (!entry || entry.expires < Date.now()) return null;
@@ -1071,7 +1101,7 @@ function readLocal(key) {
 function writeLocal(key, payload) {
   if (!key) return;
   try {
-    localStorage.setItem(`lb:brief:${key}`, JSON.stringify({ payload, expires: Date.now() + LOCAL_TTL_MS }));
+    localStore().setItem(`${CACHE_PREFIX}${key}`, JSON.stringify({ payload, expires: Date.now() + LOCAL_TTL_MS }));
   } catch {
     /* storage full or blocked: the app works without it */
   }
@@ -1079,39 +1109,68 @@ function writeLocal(key, payload) {
 
 /* ---------- offline ---------- */
 
-// The last brief a person saw, kept on the device so a reload with no signal
-// still shows the steps and the numbers that were read from official pages.
-const LAST_BRIEF_KEY = "lb:last-brief";
-
+// A brief stays on the device only when the person using it asked for that, and
+// only until it expires. The old unexpiring record is removed on load.
 function writeLastBrief(payload) {
-  if (!payload) return;
-  try {
-    localStorage.setItem(LAST_BRIEF_KEY, JSON.stringify({ payload, at: Date.now() }));
-  } catch {
-    /* storage full or blocked: nothing breaks */
-  }
+  if (!payload || !state.saveOffline) return;
+  saveBrief(localStore(), payload);
+  refreshDeviceState();
 }
 
-function readLastBrief() {
-  try {
-    const raw = localStorage.getItem(LAST_BRIEF_KEY);
-    if (!raw) return null;
-    const entry = JSON.parse(raw);
-    return entry && entry.payload ? entry : null;
-  } catch {
-    return null;
+function deviceUntil(expires) {
+  const when = new Date(expires);
+  const today = new Date();
+  const sameDay = when.toDateString() === today.toDateString();
+  const time = when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return sameDay ? `today at ${time}` : `tomorrow at ${time}`;
+}
+
+// The line beside the controls: what this device is holding, in plain words.
+function refreshDeviceState() {
+  if (!els.deviceState) return;
+  const info = storedState(localStore());
+  if (info.saved && info.expires) {
+    els.deviceState.textContent = `A brief is saved here until ${deviceUntil(info.expires)}.`;
+  } else if (info.cached) {
+    els.deviceState.textContent = "No saved report. A recent analysis is still cached here for a few minutes.";
+  } else {
+    els.deviceState.textContent = "Nothing saved here.";
   }
+  if (els.clearSaved) els.clearSaved.disabled = !info.saved;
+  if (els.clearAll) els.clearAll.disabled = !info.saved && !info.cached && !isOptedIn(localStore());
+}
+
+// Feedback for the controls below the intake. The state line above them says
+// what is held; this says what just happened.
+function deviceFlash(message) {
+  if (!els.deviceNote) return;
+  els.deviceNote.textContent = message;
+  setTimeout(() => {
+    if (els.deviceNote) els.deviceNote.textContent = "";
+  }, 5000);
+}
+
+function resetResult() {
+  state.lastPayload = null;
+  state.lastBrief = null;
+  state.restoredFromSaved = false;
+  stopSpeaking();
+  if (els.brief) {
+    els.brief.hidden = true;
+    els.brief.innerHTML = "";
+  }
+  if (els.empty) els.empty.hidden = false;
 }
 
 const OFFLINE_COPY = {
   en: {
     head: "You are offline.",
-    saved: "This page still works. The last brief saved on this device is below; its numbers were read from official pages when it was made.",
+    saved: "This page still works. The brief you chose to save on this device is below, and it disappears when its 12 hours are up.",
     none: "Nothing new can be analysed until you are back online. If someone is in danger, call 112 now."
   },
   hi: {
     head: "आप ऑफ़लाइन हैं।",
-    saved: "यह पेज अब भी काम करता है। इस डिवाइस पर सहेजा गया पिछला ब्रीफ़ नीचे है; उसके नंबर बनते समय आधिकारिक पेजों से पढ़े गए थे।",
+    saved: "यह पेज अब भी काम करता है। इस डिवाइस पर सहेजा गया ब्रीफ़ नीचे है, और 12 घंटे पूरे होने पर वह अपने आप मिट जाएगा।",
     none: "ऑनलाइन होने तक नया विश्लेषण नहीं हो सकता। अगर किसी की जान खतरे में है, तो अभी 112 पर कॉल करें।"
   }
 };
@@ -1122,8 +1181,12 @@ function showOfflineBar(hasBrief) {
   const copy = OFFLINE_COPY[els.language.value === "Hindi" ? "hi" : "en"];
   const strong = document.getElementById("offline-strong");
   const body = document.getElementById("offline-body");
+  // Two things can ask for this bar (the service worker and the probe below),
+  // so it reads the brief that is actually on screen rather than what one
+  // caller happened to restore.
+  const shown = typeof hasBrief === "boolean" ? hasBrief : Boolean(state.lastPayload);
   if (strong) strong.textContent = copy.head;
-  if (body) body.textContent = hasBrief ? copy.saved : copy.none;
+  if (body) body.textContent = shown ? copy.saved : copy.none;
   bar.hidden = false;
 }
 
@@ -1134,9 +1197,14 @@ function hideOfflineBar() {
 
 function restoreLastBrief() {
   if (state.lastPayload) return false;
-  const saved = readLastBrief();
-  if (!saved) return false;
-  renderBrief(saved.payload, { offlineRestore: true });
+  if (!state.saveOffline) return false;
+  const saved = readSavedBrief(localStore());
+  if (!saved) {
+    refreshDeviceState();
+    return false;
+  }
+  state.restoredFromSaved = true;
+  renderBrief(saved, { offlineRestore: true });
   return true;
 }
 
@@ -1152,7 +1220,10 @@ async function networkIsUp() {
 }
 
 function bootOffline() {
-  const offline = () => showOfflineBar(restoreLastBrief());
+  const offline = () => {
+    restoreLastBrief();
+    showOfflineBar();
+  };
   if (!navigator.onLine) offline();
   window.addEventListener("online", hideOfflineBar);
   window.addEventListener("offline", offline);
@@ -1252,9 +1323,10 @@ async function submit(event) {
   event.preventDefault();
   if (state.busy) return;
   if (!navigator.onLine) {
-    showOfflineBar();
-    if (restoreLastBrief()) {
-      flash("You are offline. This is the last brief saved on this device.");
+    const restored = restoreLastBrief();
+    showOfflineBar(restored);
+    if (restored) {
+      flash("You are offline. This is the brief you saved on this device.");
     } else {
       showError("You are offline.", "Connect to the internet and try again, or call 112 if someone is in danger.");
     }
@@ -1399,8 +1471,7 @@ if (shareSheet) {
   document.getElementById("share-copy").addEventListener("click", copyShareLink);
 }
 
-els.form.addEventListener("submit", submit);
-els.pickPhoto.addEventListener("click", () => els.photoInput.click());
+els.form.addEventListener("submit", submit);els.pickPhoto.addEventListener("click", () => els.photoInput.click());
 els.photoInput.addEventListener("change", (event) => {
   handleFiles(event.target.files);
   event.target.value = "";
@@ -1431,6 +1502,63 @@ els.sample.addEventListener("click", () => {
     }
   });
 });
+
+/* ---------- what this device keeps ---------- */
+
+const store = localStore();
+
+// An older build left a full brief here with no expiry. It goes before anything
+// is drawn, whether or not the visitor opts in now.
+purgeLegacy(store);
+state.saveOffline = isOptedIn(store);
+if (els.offlineOpt) els.offlineOpt.checked = state.saveOffline;
+
+if (els.offlineOpt) {
+  els.offlineOpt.addEventListener("change", () => {
+    state.saveOffline = els.offlineOpt.checked;
+    setOptedIn(store, state.saveOffline);
+    if (state.saveOffline) {
+      if (state.lastPayload) saveBrief(store, state.lastPayload);
+      deviceFlash("Kept on this device. It is deleted after 12 hours.");
+    } else {
+      clearSavedReport(store);
+      if (state.restoredFromSaved) resetResult();
+      deviceFlash("Offline saving is off, and the saved report was cleared from this device.");
+    }
+    refreshDeviceState();
+  });
+}
+
+if (els.clearSaved) {
+  els.clearSaved.addEventListener("click", () => {
+    const removed = clearSavedReport(store);
+    // Clearing the report also stops the next one being kept: a person who
+    // wants this device clean should not have to find a second control.
+    setOptedIn(store, false);
+    state.saveOffline = false;
+    if (els.offlineOpt) els.offlineOpt.checked = false;
+    if (state.restoredFromSaved) resetResult();
+    refreshDeviceState();
+    deviceFlash(removed ? "Saved report cleared. Offline saving is off." : "Nothing was saved here. Offline saving is off.");
+  });
+}
+
+if (els.clearAll) {
+  els.clearAll.addEventListener("click", () => {
+    const removed = clearAllStored(store);
+    state.saveOffline = false;
+    if (els.offlineOpt) els.offlineOpt.checked = false;
+    resetResult();
+    refreshDeviceState();
+    deviceFlash(
+      removed
+        ? `Cleared everything this demo stored (${removed} ${removed === 1 ? "record" : "records"}).`
+        : "Nothing was stored here."
+    );
+  });
+}
+
+refreshDeviceState();
 
 bootOffline();
 initTour();
