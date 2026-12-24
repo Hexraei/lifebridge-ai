@@ -2,7 +2,7 @@
 
 ```bash
 npm install
-npm test          # 47 tests, no network, no model key needed
+npm test          # 50 tests, no network, no model key needed
 npm run lint      # eslint, flat config
 npm run test:coverage  # same tests, with a coverage floor (85% lines)
 node scripts/a11y.mjs
@@ -22,11 +22,14 @@ node scripts/a11y.mjs
 - CRITICAL and HIGH incidents always surface 112
 - MODERATE and LOW incidents do not get 112 forced in
 
-`tests/handler.test.mjs` (19 tests) drives the real request handler:
+`tests/handler.test.mjs` (22 tests) drives the real request handler:
 
 - a well-formed model answer becomes a brief with resolved resources
 - a malformed model answer falls back to the labelled offline checklist instead of crashing
 - a 500 from the model falls back the same way
+- both model attempts timing out comes back as the checklist marked `timeout`, with one attempt per model
+- a key the API refuses comes back as `unavailable`, not a timeout
+- the attempt budget and the total budget fit two attempts and stay under the page's 45 s timeout
 - an empty report returns 400 with a clear message
 - an unsupported file type returns 415
 - an 8 MB image returns 413 (the cap is 5 MB)
